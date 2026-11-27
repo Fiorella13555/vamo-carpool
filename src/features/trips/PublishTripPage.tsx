@@ -157,16 +157,16 @@ function PublishTripForm() {
 
   if (vehicle === undefined) return <p className="p-6 text-text-secondary">Cargando...</p>;
 
-  if (vehicle === null) {
+  if (vehicle === null || !vehicle.licencia_numero || !vehicle.soat_numero) {
     return (
       <div className="safe-x mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center bg-bg-page">
         <EmptyState
           icon={Car}
-          title="Todavía no registraste tu vehículo"
-          description="Necesitas registrarlo (placa, modelo, color y asientos) antes de publicar un viaje."
+          title={vehicle ? "Completa la documentación de tu vehículo" : "Todavía no registraste tu vehículo"}
+          description="Registra placa, modelo, color, asientos, número de licencia de conducir y póliza del SOAT antes de publicar un viaje."
           action={
             <Button onClick={() => navigate("/conductor/vehiculo")} className="mt-3">
-              Registrar mi vehículo
+              {vehicle ? "Completar mi vehículo" : "Registrar mi vehículo"}
             </Button>
           }
         />

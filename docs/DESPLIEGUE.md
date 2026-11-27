@@ -113,3 +113,11 @@ Se comprobó con RLS y rol authenticated que una solicitud pendiente existente e
 ## Limpieza de paradas anteriores
 
 La sala elige la solicitud más reciente del pasajero (la RPC entrega las filas por creación ascendente), alineada con la selección del servidor. El mapa activo excluye canceladas, rechazadas y etapas completadas. Los intentos anteriores permanecen en el historial, pero no dibujan paradas ni determinan el estado o GPS del intento nuevo. Se retiró la selección por hover/foco del mapa de búsqueda: las rutas y paradas de cada alternativa se dibujan solo en su vista previa. No requiere migración. Regresiones: cancelar y volver a solicitar; actualizar a cancelada; completar bajada; driver no ve coordenadas en vivo de pendientes.
+
+## Licencia y SOAT (20261127152400)
+
+`vehicle_documents` almacena los números de licencia y póliza del SOAT con RLS exclusiva del dueño del vehículo. No añadir estos campos a `vehicles`, a resultados de búsqueda ni al viaje del pasajero: esas consultas permiten ver información del carro a otros usuarios verificados.
+
+`save_vehicle` guarda vehículo y números en una transacción con permisos del usuario. La publicación exige documentación incluso desde API; los vehículos anteriores deben completar los dos números en Mi vehículo antes de publicar otro viaje. Registrar números no comprueba autenticidad ni vigencia. No se recaban archivos ni se consulta MTC/aseguradoras.
+
+Aplicar la migración antes del frontend. Validar `supabase/tests/vehicle_documents.sql`: guardado como dueño, bloqueo de publicación sin números, publicación con números y denegación a otro usuario; todas las muestras se revierten.

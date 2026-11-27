@@ -10,7 +10,7 @@ vi.mock('../../components/LocationSearch',()=>({FitJourney:()=>null,LocationSear
 vi.mock('@vis.gl/react-google-maps',()=>({useMapsLibrary:()=>library,APIProvider:({children}:{children:React.ReactNode})=><>{children}</>,Map:({children}:{children:React.ReactNode})=><div>{children}</div>,AdvancedMarker:()=>null,Polyline:()=>null}));
 import {PublishTripPage} from './PublishTripPage';
 const first=[{lat:-12.09,lng:-77.05},{lat:-12.08,lng:-77.03}],second=[first[0],{lat:-12.07,lng:-77.04},first[1]];
-beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('google',{maps:{TravelMode:{DRIVING:'DRIVING'}}});mocks.vehicle.mockResolvedValue({id:'v'});mocks.create.mockResolvedValue('trip');mocks.compute.mockResolvedValue({routes:[{path:first,durationMillis:600000,distanceMeters:4000,description:'Av. A',legs:[]},{path:second,durationMillis:900000,distanceMeters:5000,description:'Av. B',legs:[]}]});});
+beforeEach(()=>{vi.clearAllMocks();vi.stubGlobal('google',{maps:{TravelMode:{DRIVING:'DRIVING'}}});mocks.vehicle.mockResolvedValue({id:'v',licencia_numero:'TEST-LIC',soat_numero:'TEST-SOAT'});mocks.create.mockResolvedValue('trip');mocks.compute.mockResolvedValue({routes:[{path:first,durationMillis:600000,distanceMeters:4000,description:'Av. A',legs:[]},{path:second,durationMillis:900000,distanceMeters:5000,description:'Av. B',legs:[]}]});});
 afterEach(()=>{cleanup();vi.unstubAllGlobals();});
 it('ofrece alternativas con duración y publica la ruta elegida',async()=>{
  render(<MemoryRouter><PublishTripPage/></MemoryRouter>);fireEvent.click(await screen.findByRole('button',{name:'Origen'}));fireEvent.click(screen.getByRole('button',{name:'Destino'}));fireEvent.click(screen.getByRole('button',{name:'Calcular ruta'}));
@@ -22,4 +22,11 @@ it('ofrece alternativas con duración y publica la ruta elegida',async()=>{
 it('invalida las alternativas si cambia un extremo',async()=>{
  render(<MemoryRouter><PublishTripPage/></MemoryRouter>);fireEvent.click(await screen.findByRole('button',{name:'Origen'}));fireEvent.click(screen.getByRole('button',{name:'Destino'}));fireEvent.click(screen.getByRole('button',{name:'Calcular ruta'}));await screen.findByText('Av. B');
  fireEvent.click(screen.getByRole('button',{name:'Destino'}));expect(screen.queryByRole('radio')).toBeNull();
+});
+
+it('pide completar licencia y SOAT de un vehículo anterior antes de publicar',async()=>{
+ mocks.vehicle.mockResolvedValue({id:'v'});render(<MemoryRouter><PublishTripPage/></MemoryRouter>);
+ expect(await screen.findByText('Completa la documentación de tu vehículo')).toBeTruthy();
+ expect(screen.getByRole('button',{name:'Completar mi vehículo'})).toBeTruthy();
+ expect(mocks.create).not.toHaveBeenCalled();
 });

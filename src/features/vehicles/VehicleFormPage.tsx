@@ -12,6 +12,8 @@ export function VehicleFormPage() {
 
   const [placa, setPlaca] = useState("");
   const [modelo, setModelo] = useState("");
+  const [licencia, setLicencia] = useState("");
+  const [soat, setSoat] = useState("");
   const [color, setColor] = useState("");
   const [asientos, setAsientos] = useState(4);
   const [loading, setLoading] = useState(true);
@@ -25,6 +27,8 @@ export function VehicleFormPage() {
       .then((vehicle) => {
         if (vehicle) {
           setPlaca(vehicle.placa);
+          setLicencia(vehicle.licencia_numero ?? "");
+          setSoat(vehicle.soat_numero ?? "");
           setModelo(vehicle.modelo);
           setColor(vehicle.color);
           setAsientos(vehicle.asientos);
@@ -46,11 +50,15 @@ export function VehicleFormPage() {
       setError("Indica el modelo y el color del vehículo.");
       return;
     }
+    if (!licencia.trim() || !soat.trim() || licencia.trim().length > 80 || soat.trim().length > 80) {
+      setError("Indica tu número de licencia de conducir y de póliza del SOAT (máximo 80 caracteres).");
+      return;
+    }
     if (!profile) return;
 
     setSubmitting(true);
     try {
-      await upsertVehicle({ driverId: profile.id, placa, modelo: modelo.trim(), color: color.trim(), asientos });
+      await upsertVehicle({ driverId: profile.id, placa, modelo: modelo.trim(), color: color.trim(), asientos, licencia_numero: licencia, soat_numero: soat });
       setSaved(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Error al guardar el vehículo.");
@@ -65,8 +73,7 @@ export function VehicleFormPage() {
     <div className="safe-x mx-auto min-h-dvh max-w-md bg-bg-page pt-8 pb-28">
       <h1 className="mb-1 text-xl font-extrabold text-text-primary">Mi vehículo</h1>
       <p className="mb-5 text-sm text-text-on-dark-muted">
-        Debes registrar tu vehículo antes de publicar un viaje. Tus pasajeros verán estos datos para identificar el
-        carro.
+        Debes registrar tu vehículo antes de publicar un viaje. Tus pasajeros verán la placa, el modelo y el color para identificar el carro.
       </p>
 
       <Card>
@@ -87,6 +94,13 @@ export function VehicleFormPage() {
             value={asientos}
             onChange={(e) => setAsientos(Number(e.target.value))}
           />
+
+          <fieldset className="flex flex-col gap-4">
+            <legend className="mb-2 font-bold">Licencia y SOAT</legend>
+            <Input label="Número de licencia de conducir" value={licencia} onChange={(e) => {setLicencia(e.target.value);setSaved(false);}} required maxLength={80} autoCapitalize="characters" />
+            <Input label="Número de póliza del SOAT" value={soat} onChange={(e) => {setSoat(e.target.value);setSaved(false);}} required maxLength={80} autoCapitalize="characters" />
+            <p className="text-xs text-text-secondary">Estos números son privados. Su registro no verifica su autenticidad ni vigencia con entidades oficiales.</p>
+          </fieldset>
 
           {error && <p className="rounded-sm bg-error-soft px-3 py-2 text-sm font-medium text-error">{error}</p>}
           {saved && <p className="rounded-sm bg-success-soft px-3 py-2 text-sm font-medium text-success">Vehículo guardado.</p>}

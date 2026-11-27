@@ -8,7 +8,11 @@ export async function fetchMyVehicle(driverId: string): Promise<Vehicle | null> 
     .eq("driver_id", driverId)
     .maybeSingle();
   if (error) throw error;
-  return data;
+  if (!data) return null;
+  const {data: documents, error: documentsError} = await supabase.from("vehicle_documents")
+    .select("licencia_numero, soat_numero").eq("vehicle_id", data.id).maybeSingle();
+  if (documentsError) throw documentsError;
+  return {...data, licencia_numero: documents?.licencia_numero ?? null, soat_numero: documents?.soat_numero ?? null};
 }
 
 export interface UpsertVehicleInput {
@@ -17,21 +21,18 @@ export interface UpsertVehicleInput {
   modelo: string;
   color: string;
   asientos: number;
+  licencia_numero: string;
+  soat_numero: string;
 }
 
 export async function upsertVehicle(input: UpsertVehicleInput) {
-  const { error } = await supabase
-    .from("vehicles")
-    .upsert(
-      {
-        driver_id: input.driverId,
-        placa: input.placa.toUpperCase(),
-        modelo: input.modelo,
-        color: input.color,
-        asientos: input.asientos,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "driver_id" },
-    );
-  if (error) throw error;
+  const { error } = await supabase.rpc("save_vehicle", {
+    p_placa: input.placa.trim().toUpperCase(),
+    p_modelo: input.modelo.trim(),
+    p_color: input.color.trim(),
+    p_asientos: input.asientos,
+    p_licencia_numero: input.licencia_numero.trim(),
+    p_soat_numero: input.soat_numero.trim(),
+  });
+  if (error) throw new Error(error.message || "No pudimos guardar el vehículo.");
 }
