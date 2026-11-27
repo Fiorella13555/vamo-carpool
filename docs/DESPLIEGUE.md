@@ -58,7 +58,9 @@ No integrar con el despliegue actual hasta completar esta prueba. La app web nec
 
 Aplicar `20261112020000_automatic_contributions.sql` con `npx supabase db push --dry-run` y luego `npx supabase db push` antes de publicar viajes con el frontend nuevo. Sin esta migración, la nueva interfaz ya no envía `seat_price`, por lo que los viajes nuevos no tendrán cotización en la base anterior.
 
-La fórmula es `round(km_del_tramo * 0.80 * 1.25, 2)`, en soles por pasajero. `km_del_tramo` mide la longitud geodésica de la polilínea original entre el recojo y la bajada proyectados. No se cobran caminatas ni se divide el importe entre pasajeros. No se atribuye el 25% a una comisión: solo es el incremento solicitado.
+Aplicar también `20261127171218_contribution_one_sol_plus_twenty_percent.sql` para actualizar la tarifa.
+
+La fórmula es `round(km_del_tramo * 1.00 * 1.20, 2)`, en soles por pasajero. `km_del_tramo` mide la longitud geodésica de la polilínea original entre el recojo y la bajada proyectados. No se cobran caminatas ni se divide el importe entre pasajeros. No se atribuye el 20% a una comisión: solo es el incremento solicitado.
 
 Búsqueda y registro de solicitud usan `journey_contribution`; la solicitud conserva su `quoted_price` y `request_journey` rechaza una cotización diferente de la mostrada. Las solicitudes ya existentes conservan su importe, incluso al aceptar, iniciar o finalizar. Las nuevas búsquedas usan la fórmula también en viajes publicados anteriormente. El trigger de viajes reemplaza cualquier monto manual al insertar o modificar ruta/importe. No se aplica un backfill sobre viajes con acuerdos.
 
