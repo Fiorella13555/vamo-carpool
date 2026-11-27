@@ -10,7 +10,7 @@ vi.mock('@vis.gl/react-google-maps',()=>({APIProvider:({children}:{children:Reac
 import {JourneySearch} from './JourneySearch';
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.clearAllMocks();});
 it('integra AHP/Fuzzy con las opciones nuevas sin pedir una reserva automáticamente',async()=>{
- const option:JourneyOption={trip_id:'a',driver_id:'d',driver_name:'Mayor aporte',avenida:'Ruta',departure_time:'2099-01-01T12:00:00Z',status:'scheduled',seats_available:2,price:9,pickup_fraction:.2,dropoff_fraction:.7,route_duration_seconds:1200,pickup:{lat:-12.1,lng:-77.01},dropoff:{lat:-12.09,lng:-77},route:[],pickup_distance_m:0,dropoff_distance_m:0,driver_progress:null};
+ const option:JourneyOption={trip_id:'a',men_count:1,women_count:3,rated_trip_count:40,standing:{driver_id:'d',rating_avg:4.9,rating_count:60,bayesian_rating:4.8,finished_trips:40,cancelled_trips:0,provisional:false},driver_id:'d',driver_name:'Mayor aporte',avenida:'Ruta',departure_time:'2099-01-01T12:00:00Z',status:'scheduled',seats_available:2,price:9,pickup_fraction:.2,dropoff_fraction:.7,route_duration_seconds:1200,pickup:{lat:-12.1,lng:-77.01},dropoff:{lat:-12.09,lng:-77},route:[],pickup_distance_m:0,dropoff_distance_m:0,driver_progress:null};
  mock.options.mockResolvedValue([option,{...option,trip_id:'b',driver_name:'Menor aporte',price:2}]);
  render(<MemoryRouter><JourneySearch/></MemoryRouter>);
  fireEvent.click(screen.getByRole('button',{name:'Punto de inicio'}));fireEvent.click(screen.getByRole('button',{name:'Destino final'}));
@@ -20,6 +20,11 @@ it('integra AHP/Fuzzy con las opciones nuevas sin pedir una reserva automáticam
  expect(screen.getAllByText(/Caminarás 240 m hasta el recojo/)).toHaveLength(2);
  expect(screen.getByText('Aporte: S/ 2.00')).toBeTruthy();
  const text=document.body.textContent!;expect(text.indexOf('Menor aporte · Ruta')).toBeLessThan(text.indexOf('Mayor aporte · Ruta'));
+ expect(mock.request).not.toHaveBeenCalled();
+ expect(screen.getAllByText(/Viajes calificados: 40/)).toHaveLength(2);
+ const before=screen.getAllByText(/Seguridad percibida: \d+\/100/)[0].textContent;
+ fireEvent.change(screen.getByRole('combobox',{name:'Composición de pasajeros que prefieres'}),{target:{value:'more_men'}});
+ expect(screen.getAllByText(/Seguridad percibida: \d+\/100/)[0].textContent).not.toBe(before);
  expect(mock.request).not.toHaveBeenCalled();
  fireEvent.click(cards[0]);expect(screen.getByRole('dialog',{name:'Visualizar viaje'})).toBeTruthy();
  expect(mock.request).not.toHaveBeenCalled();

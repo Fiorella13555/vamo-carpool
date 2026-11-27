@@ -4,11 +4,11 @@ Los tres sistemas son distintos: AHP/Fuzzy ayuda al **pasajero** a elegir un via
 
 ## AHP del pasajero
 
-Implementación activa: `src/features/passenger/decision.ts`, con cuatro criterios: caminata total, tiempo a destino final, aporte y valoración difusa. Las seis comparaciones por pares forman una matriz positiva y recíproca de orden 4. La interfaz permite razones de 1/9 a 9; los cambios mantienen la reciprocidad.
+Implementación activa: `src/features/passenger/decision.ts`, con cuatro criterios: caminata total, tiempo a destino final, aporte y seguridad percibida difusa. Las seis comparaciones por pares forman una matriz positiva y recíproca de orden 4. La interfaz permite razones de 1/9 a 9; los cambios mantienen la reciprocidad.
 
 Se aproxima el vector propio principal por 100 iteraciones normalizadas. Se calcula `lambda_max = media((A w)_i / w_i)`, `CI = (lambda_max - 4)/3`, `CR = CI/0.90`. Solo se usa el orden AHP si CR < 0.10. Los perfiles iniciales son matrices de razones derivadas de prioridades ilustrativas, no de una encuesta validada:
 
-| Perfil | Caminata | Llegada | Aporte | Valoración |
+| Perfil | Caminata | Llegada | Aporte | Seguridad percibida |
 | --- | --- | --- | --- | --- |
 | Equilibrio | 4 | 3 | 2 | 1 |
 | Menor aporte | 2 | 3 | 5 | 1 |
@@ -20,17 +20,22 @@ Un 100/100 significa preferencia relativa dentro de las opciones comparadas, no 
 
 ## Fuzzy del pasajero
 
-Mamdani con mínimo para AND/implicación, máximo para OR/agregación y centroide discreto en 101 valores (0–100). Dos entradas: estrellas como conductor (0–5) y cantidad de reseñas (0–50). No usa sexo, DNI, apellidos ni localización para puntuar reputación.
+Implementación activa: `src/features/passenger/fuzzy.ts`. Mamdani con mínimo para AND/implicación, máximo para agregación y centroide discreto en 101 valores (0–100).
 
-| Variable | Conjuntos triangulares |
+| Entrada | Fuente y conjuntos |
 | --- | --- |
-| Estrellas | baja (0,0,3), media (2,3.5,4.6), alta (3.8,5,5) |
-| Reseñas | pocas (0,0,10), algunas (2,12,30), muchas (15,50,50) |
-| Salida | baja (0,0,45), media (25,50,75), alta (55,100,100) |
+| Calificación del conductor | Promedio de estrellas recibidas como conductor: baja (0,0,2.5), media (1.5,2.75,4), alta (3,5,5). |
+| Viajes calificados | Número de viajes distintos finalizados con al menos una reseña de un pasajero aceptado; no es el número de reseñas. Pocos trap(0,0,3,10), varios tri(5,15,30), muchos trap(20,35,50,50). Se satura en 50. |
+| Composición de sexo | Solo conteos agregados de pasajeros aceptados por recoger o a bordo; excluye pendientes, rechazados, cancelados, quienes ya bajaron y al conductor. Se convierte en afinidad -1..1 según la preferencia elegida; sin preferencia, sin pasajeros o sin datos vale 0. Desfavorable (-1,-1,0), neutra (-0.5,0,0.5), favorable (0,1,1). |
+| Espera hasta el recojo | `estimateArrival.pickupSeconds / 60`: incluye espera para salir y avance hasta el punto del pasajero; no es solo tiempo hasta la salida. Corto trap(0,0,5,15), medio tri(10,25,40), largo trap(30,50,60,60), saturación 60 min. |
 
-Reglas: estrellas bajas → salida baja; medias → media; altas con pocas reseñas → media; altas con algunas o muchas → alta. Sin reseñas o sin estrellas se devuelve 50 como valor neutral de incertidumbre, nunca una valoración inventada. Los parámetros son una hipótesis de prototipo pendiente de calibración con usuarios.
+Salida: **Seguridad percibida**, baja tri(0,0,45), media tri(25,50,75), alta tri(55,100,100). Es un indicador subjetivo del prototipo, no una probabilidad ni certificación de seguridad real. No se supone que ningún sexo sea más seguro.
 
-Esta salida entra como un criterio AHP. No se añade otra vez la reputación bayesiana a la suma, evitando duplicar ese criterio. El servicio Python previo conserva sus cinco criterios y sus notebooks como material académico: **no** se llama desde la búsqueda unificada nueva ni se presenta su antiguo indicador de “seguridad percibida” como seguridad real.
+Se generan las 81 combinaciones de los tres conjuntos de cada una de las cuatro entradas. Cada regla parte del nivel de estrellas; pocos viajes limitan una salida alta a media; composición desfavorable para la preferencia reduce un nivel; composición favorable con muchos viajes aumenta un nivel si la base no es baja; espera larga reduce un nivel. Se respetan los límites baja–alta y se agregan las activaciones. Los parámetros son hipótesis académicas pendientes de calibración, no evidencia de riesgo.
+
+Sin historial, estrellas toma pertenencia neutral media, no se inventa una nota; la espera y la preferencia todavía pueden influir. Composición o espera ausentes también se tratan como neutrales y la UI indica estimación parcial. Si no se activa ninguna regla, el resultado es 50. Sin preferencia, intercambiar hombres y mujeres no cambia el resultado; preferencias opuestas tienen comportamiento simétrico.
+
+El resultado alimenta **un solo criterio** AHP junto a caminata, llegada final y aporte. La hora deseada sigue siendo el orden principal y AHP desempata horarios igual de cercanos. La espera participa además en la llegada final: se declara esta relación entre criterios, no se presupone independencia estadística. El servicio Python antiguo se mantiene como material académico y no interviene en la búsqueda unificada.
 
 ## Ranking de conductores
 

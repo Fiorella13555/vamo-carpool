@@ -11,9 +11,10 @@ import {localDateTime,pickupLabel,scheduledOptions} from './schedule';
 import {JourneyPreview} from './JourneyPreview';
 import {useWalkingRoute} from './useWalking';
 import {estimateArrival,minutes,soles} from './estimate';
+import {fuzzySafety,type CompositionPreference} from '../passenger/fuzzy';
 import {PassengerPreferences} from '../passenger/PassengerPreferences';
 import {PROFILES,ratioMatrix,rankPassengerOptions,type PassengerMetrics,type Matrix} from '../passenger/decision';
-function Option({option,origin,destination,onSelect,busy,onMetrics,error}:{option:JourneyOption;origin:LatLng;destination:LatLng;onSelect:()=>void;busy:boolean;error:string|null;onMetrics:(id:string,metrics:PassengerMetrics|null)=>void}){
+function Option({option,origin,destination,onSelect,busy,onMetrics,error,compositionPreference}:{compositionPreference:CompositionPreference;option:JourneyOption;origin:LatLng;destination:LatLng;onSelect:()=>void;busy:boolean;error:string|null;onMetrics:(id:string,metrics:PassengerMetrics|null)=>void}){
  const [preview,setPreview]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),10000);return()=>clearInterval(timer);},[]);
@@ -21,9 +22,13 @@ function Option({option,origin,destination,onSelect,busy,onMetrics,error}:{optio
  const toPickup=pickupWalk?.seconds??null,fromDropoff=dropoffWalk?.seconds??null;
  const eta=estimateArrival({durationSeconds:option.route_duration_seconds,departureTime:option.departure_time,ongoing:option.status==='ongoing',progress:option.driver_progress,pickup:option.pickup_fraction,dropoff:option.dropoff_fraction,walkToPickup:toPickup,walkFromDropoff:fromDropoff,now});
  const finalSeconds=eta?.finalSeconds,reachable=eta?.canReachPickup;
- useEffect(()=>{onMetrics(option.trip_id,toPickup!==null&&fromDropoff!==null&&finalSeconds!=null&&reachable!==false?{id:option.trip_id,walkingSeconds:toPickup+fromDropoff,arrivalSeconds:finalSeconds,price:option.price,rating:option.standing?.rating_avg??null,ratingCount:option.standing?.rating_count??0}:null);},[option.trip_id,option.price,option.standing?.rating_avg,option.standing?.rating_count,toPickup,fromDropoff,finalSeconds,reachable,onMetrics]);
+ const perceived=fuzzySafety({rating:option.standing?.rating_avg??null,ratedTrips:option.rated_trip_count??null,waitSeconds:eta?.pickupSeconds??null,menCount:option.men_count??null,womenCount:option.women_count??null,preference:compositionPreference});
+ useEffect(()=>{onMetrics(option.trip_id,toPickup!==null&&fromDropoff!==null&&finalSeconds!=null&&reachable!==false?{id:option.trip_id,walkingSeconds:toPickup+fromDropoff,arrivalSeconds:finalSeconds,price:option.price,rating:option.standing?.rating_avg??null,ratingCount:option.standing?.rating_count??0,ratedTrips:option.rated_trip_count??null,waitSeconds:eta?.pickupSeconds??null,menCount:option.men_count??null,womenCount:option.women_count??null}:null);},[option.trip_id,option.price,option.standing?.rating_avg,option.standing?.rating_count,toPickup,fromDropoff,finalSeconds,reachable,eta?.pickupSeconds,option.rated_trip_count,option.men_count,option.women_count,onMetrics]);
  return <Card className="flex flex-col gap-2"><div className="flex justify-between gap-3"><strong>{option.driver_name} · {option.avenida}</strong><strong>Aporte: {soles(option.price)}</strong></div>
  <p className="text-xs">Conductor: {option.standing?.rating_count?`${option.standing.rating_avg?.toFixed(1)} ★ · ${option.standing.rating_count} valoraciones como conductor`:"Sin valoraciones como conductor"}</p>
+ <p className="rounded-lg bg-bg-sunken p-2 text-sm font-bold">Seguridad percibida: {perceived.toFixed(0)}/100</p>
+ {(!option.rated_trip_count||option.standing?.rating_avg==null||!eta||option.men_count===undefined||option.women_count===undefined)&&<p className="text-xs text-text-secondary">Estimación parcial: los datos sin historial o por confirmar se tratan como neutrales.</p>}
+ <p className="text-xs">Viajes calificados: {option.rated_trip_count??'por confirmar'}. Pasajeros aceptados por recoger o a bordo: {option.men_count!==undefined&&option.women_count!==undefined?`${option.women_count} mujeres · ${option.men_count} hombres`:'composición por confirmar'}.</p>
  <p className="text-sm font-bold">Hora estimada de recojo: {pickupLabel(option)}</p>
  {option.status==='ongoing'&&option.driver_progress==null&&<p role="status" className="text-sm text-warning">Viaje en curso · ubicación pendiente. Puedes revisar los paraderos; para solicitar necesitamos confirmar que el conductor aún no pasó por tu recojo.</p>}
  <p className="text-sm">Recojo estimado: {minutes(eta?.pickupSeconds)} · Bajada: {minutes(eta?.dropoffSeconds)}</p>
@@ -47,10 +52,11 @@ function Search(){
  const [searching,setSearching]=useState(false),[completedSearch,setCompletedSearch]=useState(0);
  const feedback=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(completedSearch){feedback.current?.focus({preventScroll:true});feedback.current?.scrollIntoView?.({block:'nearest',behavior:'smooth'});}},[completedSearch]);
+ const [compositionPreference,setCompositionPreference]=useState<CompositionPreference>('none');
  const [matrix,setMatrix]=useState<Matrix>(()=>ratioMatrix(PROFILES.balanced));
  const [metrics,setMetrics]=useState<Record<string,PassengerMetrics>>({});
  const onMetrics=useCallback((id:string,value:PassengerMetrics|null)=>{setMetrics(previous=>{if(JSON.stringify(previous[id]??null)===JSON.stringify(value))return previous;const next={...previous};if(value)next[id]=value;else delete next[id];return next;});},[]);
- const decision=rankPassengerOptions((results??[]).flatMap(o=>metrics[o.trip_id]?[metrics[o.trip_id]]:[]),matrix);
+ const decision=rankPassengerOptions((results??[]).flatMap(o=>metrics[o.trip_id]?[metrics[o.trip_id]]:[]),matrix,compositionPreference);
  const positions=new globalThis.Map(decision.ranking.map((r,i)=>[r.id,{...r,position:i+1}]));
  const ordered=results?scheduledOptions(results,new Date(desiredTime).getTime(),clock,positions):null;
  const version=useRef(0);const hasResults=results!==null;
@@ -99,8 +105,8 @@ function Search(){
  {!searching&&!error&&ordered?.length===0&&<div role="status" className="rounded-lg bg-bg-sunken p-4"><h2 className="font-extrabold text-navy-900">Aún no hay viajes para esta ruta</h2><p className="mt-1 text-sm text-text-secondary">Prueba con otro punto de inicio o destino, o vuelve a buscar más tarde.</p></div>}
  {!searching&&!error&&!!ordered?.length&&<p role="status" className="rounded-lg bg-bg-sunken p-4 text-sm font-bold">{ordered!.length===1?'Encontramos 1 viaje para ti':`Encontramos ${ordered!.length} viajes para ti`}</p>}
  </div>
- <PassengerPreferences matrix={matrix} onChange={setMatrix}/>
- {origin&&destination&&ordered?.map(option=><section key={option.trip_id}>{positions.has(option.trip_id)&&<p className="rounded-lg bg-bg-sunken p-3 text-sm text-navy-900"><strong>Afinidad contigo · compatibilidad {(positions.get(option.trip_id)!.score*100).toFixed(0)}/100</strong><br/>{positions.get(option.trip_id)!.explanation}</p>}<Option error={error} onMetrics={onMetrics} option={option} origin={origin} destination={destination} busy={busy} onSelect={()=>select(option)}/></section>)}
+ <PassengerPreferences matrix={matrix} onChange={setMatrix} compositionPreference={compositionPreference} onCompositionChange={setCompositionPreference}/>
+ {origin&&destination&&ordered?.map(option=><section key={option.trip_id}>{positions.has(option.trip_id)&&<p className="rounded-lg bg-bg-sunken p-3 text-sm text-navy-900"><strong>Afinidad contigo · compatibilidad {(positions.get(option.trip_id)!.score*100).toFixed(0)}/100</strong><br/>{positions.get(option.trip_id)!.explanation}</p>}<Option compositionPreference={compositionPreference} error={error} onMetrics={onMetrics} option={option} origin={origin} destination={destination} busy={busy} onSelect={()=>select(option)}/></section>)}
  <p className="text-xs text-text-secondary">Tiempos aproximados: duración publicada distribuida sobre la ruta original y caminatas consultadas en Maps. No incluyen tráfico actualizado ni detenciones imprevistas. El inicio nunca se retrasa automáticamente para esperarte.</p>
  </BottomSheet></main>;
 }

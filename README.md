@@ -7,7 +7,7 @@ Carpool para Lima: conecta conductores con una ruta prevista y pasajeros con ini
 | Módulo | Qué hace |
 | --- | --- |
 | Cuenta | Registro con DNI, login, recuperación, perfiles y vehículo; verificación de identidad de demostración |
-| Pasajero | Direcciones con Places y mapa, comparación de rutas, aportes y tiempos, AHP con comparaciones editables y Fuzzy Mamdani |
+| Pasajero | Direcciones con Places y mapa, comparación de rutas, aportes y tiempos, AHP con comparaciones editables y Fuzzy Mamdani de cuatro entradas (estrellas, viajes calificados, composición preferida y espera al recojo) |
 | Conductor | Publicación de ruta fija, aceptación/rechazo, asientos y asesor de solicitudes con límites de paradas |
 | Viaje | Una pantalla desde solicitud hasta fin, GPS de ambos, mapa, recojo y bajada confirmados |
 | Historial nuevo | Muestras GPS del vehículo y eventos persistentes; pasajero consulta solo su tramo y conductor el conjunto |

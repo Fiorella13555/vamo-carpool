@@ -3,6 +3,7 @@ export interface Position extends LatLng {recorded_at:string}
 export interface DriverStanding {driver_id:string;rating_avg:number|null;rating_count:number;bayesian_rating:number;finished_trips:number;cancelled_trips:number;provisional:boolean;name?:string}
 export interface JourneyOption {
  standing?:DriverStanding;
+ men_count?:number; women_count?:number; rated_trip_count?:number;
  trip_id:string; driver_id:string; driver_name:string; avenida:string; departure_time:string;
  status:'scheduled'|'ongoing'|'finished'|'cancelled'; seats_available:number; price:number;
  pickup_fraction:number; dropoff_fraction:number; route_duration_seconds:number;

@@ -121,3 +121,9 @@ La sala elige la solicitud más reciente del pasajero (la RPC entrega las filas 
 `save_vehicle` guarda vehículo y números en una transacción con permisos del usuario. La publicación exige documentación incluso desde API; los vehículos anteriores deben completar los dos números en Mi vehículo antes de publicar otro viaje. Registrar números no comprueba autenticidad ni vigencia. No se recaban archivos ni se consulta MTC/aseguradoras.
 
 Aplicar la migración antes del frontend. Validar `supabase/tests/vehicle_documents.sql`: guardado como dueño, bloqueo de publicación sin números, publicación con números y denegación a otro usuario; todas las muestras se revierten.
+
+## Fuzzy de cuatro entradas (20261127155210)
+
+Aplicar `fuzzy_passenger_composition` antes del frontend. Ambas firmas de `journey_options` devuelven `men_count` y `women_count` de pasajeros aceptados aún no completados, y `rated_trip_count` de viajes distintos finalizados calificados por pasajeros aceptados. Solo se añaden agregados; no identidades ni GPS. Los permisos y el filtro de cuenta verificada se conservan.
+
+El frontend calcula seguridad percibida 0–100 con estrellas, viajes calificados, afinidad de composición optativa y espera hasta el recojo. La composición por defecto es neutral; no usar el sexo del usuario como preferencia implícita. Cambiar preferencia actualiza puntaje y AHP sin solicitar ni reservar un asiento. Ver `docs/DECISIONES.md`, `src/features/passenger/fuzzy.test.ts` y `supabase/tests/fuzzy_passenger_composition.sql`.
