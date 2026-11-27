@@ -14,7 +14,8 @@ it('integra AHP/Fuzzy con las opciones nuevas sin pedir una reserva automáticam
  mock.options.mockResolvedValue([option,{...option,trip_id:'b',driver_name:'Menor aporte',price:2}]);
  render(<MemoryRouter><JourneySearch/></MemoryRouter>);
  fireEvent.click(screen.getByRole('button',{name:'Punto de inicio'}));fireEvent.click(screen.getByRole('button',{name:'Destino final'}));
- await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));});
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
  expect(screen.getAllByText(/Afinidad contigo/)[0]).toBeTruthy();
  const cards=screen.getAllByRole('button',{name:'Visualizar viaje'});expect(cards).toHaveLength(2);
  expect(screen.getAllByText(/Caminarás 240 m hasta el recojo/)).toHaveLength(2);
@@ -23,10 +24,12 @@ it('integra AHP/Fuzzy con las opciones nuevas sin pedir una reserva automáticam
  expect(mock.request).not.toHaveBeenCalled();
  expect(screen.getAllByText(/Viajes calificados: 40/)).toHaveLength(2);
  const before=screen.getAllByText(/Seguridad percibida: \d+\/100/)[0].textContent;
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
  fireEvent.change(screen.getByRole('combobox',{name:'Composición de pasajeros que prefieres'}),{target:{value:'more_men'}});
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
  expect(screen.getAllByText(/Seguridad percibida: \d+\/100/)[0].textContent).not.toBe(before);
  expect(mock.request).not.toHaveBeenCalled();
- fireEvent.click(cards[0]);expect(screen.getByRole('dialog',{name:'Visualizar viaje'})).toBeTruthy();
+ fireEvent.click(screen.getAllByRole('button',{name:'Visualizar viaje'})[0]);expect(screen.getByRole('dialog',{name:'Visualizar viaje'})).toBeTruthy();
  expect(mock.request).not.toHaveBeenCalled();
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Elegir y solicitar asiento'}));});expect(mock.request).toHaveBeenCalledOnce();
 });
@@ -34,7 +37,7 @@ function prepareSearch(){
  render(<MemoryRouter><JourneySearch/></MemoryRouter>);
  fireEvent.click(screen.getByRole('button',{name:'Punto de inicio'}));
  fireEvent.click(screen.getByRole('button',{name:'Destino final'}));
- fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));
 }
 it('permite visualizar un viaje iniciado sin GPS pero espera para solicitar',async()=>{
  const option={trip_id:'ongoing',driver_id:'d',driver_name:'Conductor',avenida:'Ruta en curso',departure_time:'2026-01-01T12:00:00Z',status:'ongoing',seats_available:2,price:4,pickup_fraction:.2,dropoff_fraction:.7,route_duration_seconds:1200,pickup:{lat:-12.1,lng:-77.01},dropoff:{lat:-12.09,lng:-77},route:[],pickup_distance_m:0,dropoff_distance_m:0,driver_progress:null} as JourneyOption;
@@ -45,11 +48,11 @@ it('permite visualizar un viaje iniciado sin GPS pero espera para solicitar',asy
  expect(screen.getByRole('button',{name:'Elegir y solicitar asiento'}).hasAttribute('disabled')).toBe(true);
  expect(mock.request).not.toHaveBeenCalled();
 });
-it('muestra el aviso de ruta sin viajes antes de las preferencias',async()=>{
+it('muestra el aviso de ruta sin viajes antes del resumen de prioridades',async()=>{
  mock.options.mockResolvedValue([]);prepareSearch();
  const message=await screen.findByText('Aún no hay viajes para esta ruta');
  expect(message.closest('[role="status"]')).toBeTruthy();
- expect(message.compareDocumentPosition(screen.getByText('Tu forma de elegir'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+ expect(message.compareDocumentPosition(screen.getByText('Tus prioridades'))&Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  expect(mock.request).not.toHaveBeenCalled();
 });
 it('indica que está buscando mientras espera y permite volver a comparar',async()=>{
@@ -65,7 +68,8 @@ it('distingue un fallo de consulta de una ruta sin viajes',async()=>{
  expect((await screen.findByRole('alert')).textContent).toContain('No pudimos consultar los viajes');
  expect(screen.queryByText('Aún no hay viajes para esta ruta')).toBeNull();
  mock.options.mockResolvedValueOnce([]);
- await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));});
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
  expect(screen.queryByRole('alert')).toBeNull();expect(screen.getByText('Aún no hay viajes para esta ruta')).toBeTruthy();
 });
 
@@ -73,6 +77,29 @@ it('envía la distancia elegida y limpia resultados al cambiarla',async()=>{
  mock.options.mockResolvedValue([]);prepareSearch();await act(async()=>{await Promise.resolve();});
  fireEvent.change(screen.getByRole('combobox',{name:'Distancia máxima a la ruta'}),{target:{value:'500'}});
  expect(screen.queryByText('Aún no hay viajes para esta ruta')).toBeNull();
- await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));});
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
  expect(mock.options).toHaveBeenLastCalledWith(expect.anything(),expect.anything(),500);
+});
+
+it('pide prioridades antes de consultar y permite cancelar sin buscar',async()=>{
+ mock.options.mockResolvedValue([]);
+ render(<MemoryRouter><JourneySearch/></MemoryRouter>);
+ fireEvent.click(screen.getByRole('button',{name:'Punto de inicio'}));
+ fireEvent.click(screen.getByRole('button',{name:'Destino final'}));
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ expect(screen.getByRole('dialog',{name:'¿Qué es lo más importante para ti?'})).toBeTruthy();
+ expect(mock.options).not.toHaveBeenCalled();
+ fireEvent.change(screen.getByRole('combobox',{name:'Mayor prioridad'}),{target:{value:'3'}});
+ expect((screen.getByRole('combobox',{name:'Menor prioridad'}) as HTMLSelectElement).value).toBe('0');
+ fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
+ expect(mock.options).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
+ expect((screen.getByRole('combobox',{name:'Mayor prioridad'}) as HTMLSelectElement).value).toBe('0');
+ fireEvent.change(screen.getByRole('combobox',{name:'Mayor prioridad'}),{target:{value:'3'}});
+ await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
+ expect(mock.options).toHaveBeenCalledOnce();
+ expect(screen.getByText(/De mayor a menor: Seguridad percibida/)).toBeTruthy();
+ expect(screen.queryByRole('dialog')).toBeNull();
+ expect(mock.request).not.toHaveBeenCalled();
 });

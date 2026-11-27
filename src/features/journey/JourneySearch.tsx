@@ -2,7 +2,7 @@ import {useCallback,useEffect,useRef,useState} from 'react';
 import {APIProvider,Map,AdvancedMarker} from '@vis.gl/react-google-maps';
 import {useNavigate} from 'react-router-dom';
 import {LocationSearch,FitJourney} from '../../components/LocationSearch';
-import {BottomSheet,Button,Card} from '../../components/ui';
+import {BottomSheet,Button,Card,Modal} from '../../components/ui';
 import type {LatLng} from '../../lib/geo';
 import {isInLima} from '../../lib/geo';
 import {options,request} from './api';
@@ -13,7 +13,7 @@ import {useWalkingRoute} from './useWalking';
 import {estimateArrival,minutes,soles} from './estimate';
 import {fuzzySafety,type CompositionPreference} from '../passenger/fuzzy';
 import {PassengerPreferences} from '../passenger/PassengerPreferences';
-import {PROFILES,ratioMatrix,rankPassengerOptions,type PassengerMetrics,type Matrix} from '../passenger/decision';
+import {CRITERIA,PROFILES,ratioMatrix,analyze,rankPassengerOptions,type PassengerMetrics,type Matrix} from '../passenger/decision';
 function Option({option,origin,destination,onSelect,busy,onMetrics,error,compositionPreference}:{compositionPreference:CompositionPreference;option:JourneyOption;origin:LatLng;destination:LatLng;onSelect:()=>void;busy:boolean;error:string|null;onMetrics:(id:string,metrics:PassengerMetrics|null)=>void}){
  const [preview,setPreview]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
@@ -54,6 +54,16 @@ function Search(){
  useEffect(()=>{if(completedSearch){feedback.current?.focus({preventScroll:true});feedback.current?.scrollIntoView?.({block:'nearest',behavior:'smooth'});}},[completedSearch]);
  const [compositionPreference,setCompositionPreference]=useState<CompositionPreference>('none');
  const [matrix,setMatrix]=useState<Matrix>(()=>ratioMatrix(PROFILES.balanced));
+ const [preferencesOpen,setPreferencesOpen]=useState(false);
+ const [draftMatrix,setDraftMatrix]=useState<Matrix>(matrix);
+ const [draftComposition,setDraftComposition]=useState<CompositionPreference>(compositionPreference);
+ function openPreferences(){
+  if(!origin||!destination)return;
+  if(!Number.isFinite(new Date(desiredTime).getTime())||new Date(desiredTime).getTime()<Date.now()){setError('Elige una fecha y hora futura para el recojo.');return;}
+  setDraftMatrix(matrix);setDraftComposition(compositionPreference);setPreferencesOpen(true);
+ }
+ const priorityWeights=analyze(matrix).weights;
+ const prioritySummary=CRITERIA.map((label,index)=>({label,weight:priorityWeights[index]})).sort((a,b)=>b.weight-a.weight).map(item=>item.label).join(' · ');
  const [metrics,setMetrics]=useState<Record<string,PassengerMetrics>>({});
  const onMetrics=useCallback((id:string,value:PassengerMetrics|null)=>{setMetrics(previous=>{if(JSON.stringify(previous[id]??null)===JSON.stringify(value))return previous;const next={...previous};if(value)next[id]=value;else delete next[id];return next;});},[]);
  const decision=rankPassengerOptions((results??[]).flatMap(o=>metrics[o.trip_id]?[metrics[o.trip_id]]:[]),matrix,compositionPreference);
@@ -97,7 +107,7 @@ function Search(){
  {[100,150,250,500,750,1000,1500,2000].map(m=><option key={m} value={m}>{m} metros</option>)}
  </select></label>
  <p className="text-xs text-text-secondary">Máximo por cada extremo, medido en distancia directa a la ruta. En cada opción verás cuánto caminarías por calles; esa distancia puede ser mayor.</p>
- <Button disabled={!origin||!destination||busy} loading={searching} onClick={search}>{searching?'Buscando viajes…':'Comparar viajes'}</Button>
+ <Button disabled={!origin||!destination||busy} loading={searching} onClick={openPreferences}>{searching?'Buscando viajes…':'Comparar viajes'}</Button>
  {!origin||!destination?<p className="text-xs text-text-secondary">Selecciona una sugerencia de origen y destino, o elige ambos puntos en el mapa.</p>:null}
  <div ref={feedback} tabIndex={-1} className="rounded-lg focus-visible:outline-2 focus-visible:outline-accent-700">
  {searching&&<p role="status" className="rounded-lg bg-bg-sunken p-4 text-sm">Estamos buscando viajes para tu ruta…</p>}
@@ -105,9 +115,18 @@ function Search(){
  {!searching&&!error&&ordered?.length===0&&<div role="status" className="rounded-lg bg-bg-sunken p-4"><h2 className="font-extrabold text-navy-900">Aún no hay viajes para esta ruta</h2><p className="mt-1 text-sm text-text-secondary">Prueba con otro punto de inicio o destino, o vuelve a buscar más tarde.</p></div>}
  {!searching&&!error&&!!ordered?.length&&<p role="status" className="rounded-lg bg-bg-sunken p-4 text-sm font-bold">{ordered!.length===1?'Encontramos 1 viaje para ti':`Encontramos ${ordered!.length} viajes para ti`}</p>}
  </div>
- <PassengerPreferences matrix={matrix} onChange={setMatrix} compositionPreference={compositionPreference} onCompositionChange={setCompositionPreference}/>
+ {hasResults&&<div className="rounded-lg bg-bg-sunken p-3"><h2 className="font-bold">Tus prioridades</h2><p className="mt-1 text-sm">De mayor a menor: {prioritySummary}.</p></div>}
  {origin&&destination&&ordered?.map(option=><section key={option.trip_id}>{positions.has(option.trip_id)&&<p className="rounded-lg bg-bg-sunken p-3 text-sm text-navy-900"><strong>Afinidad contigo · compatibilidad {(positions.get(option.trip_id)!.score*100).toFixed(0)}/100</strong><br/>{positions.get(option.trip_id)!.explanation}</p>}<Option compositionPreference={compositionPreference} error={error} onMetrics={onMetrics} option={option} origin={origin} destination={destination} busy={busy} onSelect={()=>select(option)}/></section>)}
  <p className="text-xs text-text-secondary">Tiempos aproximados: duración publicada distribuida sobre la ruta original y caminatas consultadas en Maps. No incluyen tráfico actualizado ni detenciones imprevistas. El inicio nunca se retrasa automáticamente para esperarte.</p>
- </BottomSheet></main>;
+ </BottomSheet>
+ <Modal open={preferencesOpen} onClose={()=>setPreferencesOpen(false)} title="¿Qué es lo más importante para ti?">
+  <div className="max-h-[50dvh] overflow-y-auto sm:max-h-[60dvh] overscroll-contain pr-1">
+   <PassengerPreferences matrix={draftMatrix} onChange={setDraftMatrix} compositionPreference={draftComposition} onCompositionChange={setDraftComposition}/>
+  </div>
+  <div className="mt-4 flex flex-wrap gap-2">
+   <Button className="flex-1" onClick={()=>{setMatrix(draftMatrix);setCompositionPreference(draftComposition);setPreferencesOpen(false);void search();}}>Buscar con mis prioridades</Button>
+   <Button variant="secondary" onClick={()=>setPreferencesOpen(false)}>Cancelar</Button>
+  </div>
+ </Modal></main>;
 }
 export function JourneySearch(){return <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}><Search/></APIProvider>;}

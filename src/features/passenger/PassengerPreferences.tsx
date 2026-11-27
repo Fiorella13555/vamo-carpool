@@ -1,7 +1,33 @@
 import type {CompositionPreference} from './fuzzy';
-import {CRITERIA,PROFILES,ratioMatrix,analyze,type Matrix} from './decision';
-import {Card} from '../../components/ui';
+import {CRITERIA,ratioMatrix,analyze,type Matrix} from './decision';
+
+const PRIORITY_LABELS=['Mayor prioridad','Segunda prioridad','Tercera prioridad','Menor prioridad'];
+const OPTION_LABELS=['Caminar menos','Llegar antes al destino','Pagar un menor aporte','Seguridad percibida'];
+
 export function PassengerPreferences({matrix,onChange,compositionPreference,onCompositionChange}:{matrix:Matrix;onChange:(m:Matrix)=>void;compositionPreference:CompositionPreference;onCompositionChange:(p:CompositionPreference)=>void}){
- const result=analyze(matrix);
- return <Card><h2 className="font-extrabold">Tu forma de elegir</h2><label className="mt-2 block text-sm">Prioridad del pasajero<select className="mt-1 min-h-11 w-full rounded-lg border p-2" defaultValue="balanced" onChange={e=>onChange(ratioMatrix(PROFILES[e.target.value as keyof typeof PROFILES]))}><option value="balanced">Equilibrio</option><option value="economy">Menor aporte</option><option value="fast">Llegar antes</option></select></label><p className="mt-2 text-xs text-text-secondary">Ordenamos los viajes según lo que más te importa.</p><label className="mt-3 block text-sm">Composición de pasajeros que prefieres<select className="mt-1 min-h-11 w-full rounded-lg border p-2" value={compositionPreference} onChange={e=>onCompositionChange(e.target.value as CompositionPreference)}><option value="none">Sin preferencia</option><option value="more_women">Mayor proporción de mujeres</option><option value="more_men">Mayor proporción de hombres</option></select></label><p className="mt-2 text-xs text-text-secondary">Seguridad percibida combina estrellas, viajes calificados, composición según tu preferencia y espera estimada hasta el recojo. Es un indicador subjetivo del prototipo; no certifica seguridad real. Sin preferencia, la composición es neutral. Si faltan datos se tratan como neutrales, no como negativos.</p><details className="mt-2"><summary className="min-h-11 cursor-pointer text-sm font-bold">Personalizar mis prioridades</summary><p className="text-xs">Elige cuánto prefieres cada opción: un número mayor da más importancia a la primera.</p>{CRITERIA.flatMap((label,i)=>CRITERIA.slice(i+1).map((other,k)=>{const j=i+k+1;return <label key={`${i}-${j}`} className="mt-2 flex items-center justify-between gap-2 text-xs">{label} / {other}<input aria-label={`${label} frente a ${other}`} className="min-h-11 w-24 rounded border p-2" type="number" min={1/9} max={9} step="any" value={Number(matrix[i][j].toFixed(4))} onChange={e=>{const value=Number(e.target.value);if(value<1/9||value>9)return;const next=matrix.map(row=>[...row]);next[i][j]=value;next[j][i]=1/value;onChange(next);}}/></label>;}))}<p className="mt-2 text-xs">Pesos: {result.weights.map((w,i)=>`${CRITERIA[i]} ${Math.round(w*100)}%`).join(' · ')}.</p></details>{!result.consistent&&<p role="alert" className="text-sm text-error">Algunas prioridades se contradicen. Ajústalas o elige una de las opciones de arriba.</p>}</Card>;
+ const {weights}=analyze(matrix);
+ const order=CRITERIA.map((_,index)=>index).sort((a,b)=>weights[b]-weights[a]);
+ function changePriority(position:number,criterion:number){
+  const next=[...order];
+  const previousPosition=next.indexOf(criterion);
+  [next[position],next[previousPosition]]=[next[previousPosition],next[position]];
+  const values=Array<number>(CRITERIA.length);
+  next.forEach((index,rank)=>{values[index]=CRITERIA.length-rank;});
+  onChange(ratioMatrix(values));
+ }
+ return <div className="flex flex-col gap-4">
+  <p className="text-base text-text-secondary">Ordena lo que más te importa para este viaje, de mayor a menor prioridad.</p>
+  {PRIORITY_LABELS.map((label,position)=><label key={label} className="block text-base font-bold">{label}
+   <select autoFocus={position===0} className="mt-1 min-h-11 w-full rounded-lg border border-border-default bg-bg-surface p-3 text-base font-normal" value={order[position]} onChange={e=>changePriority(position,Number(e.target.value))}>
+    {OPTION_LABELS.map((option,index)=><option key={option} value={index}>{option}</option>)}
+   </select>
+  </label>)}
+  <p className="text-sm text-text-secondary">Cada criterio ocupa un lugar. Al elegir uno, intercambia su posición con el anterior.</p>
+  <label className="block text-base font-bold">Composición de pasajeros que prefieres
+   <select className="mt-1 min-h-11 w-full rounded-lg border border-border-default bg-bg-surface p-3 text-base font-normal" value={compositionPreference} onChange={e=>onCompositionChange(e.target.value as CompositionPreference)}>
+    <option value="none">Sin preferencia</option><option value="more_women">Mayor proporción de mujeres</option><option value="more_men">Mayor proporción de hombres</option>
+   </select>
+  </label>
+  <p className="text-sm text-text-secondary">La seguridad percibida combina calificaciones, viajes calificados, composición y espera estimada. Es una estimación subjetiva. Sin preferencia, la composición es neutral.</p>
+ </div>;
 }
