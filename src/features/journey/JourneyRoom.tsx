@@ -80,6 +80,12 @@ function RoomScreen({tripId}:{tripId:string}){
  const driverPosition=driving&&gps.reading?{lat:gps.reading.lat,lng:gps.reading.lng,recorded_at:gps.reading.recordedAt}:data.driver_location;
  return <main className="flex min-h-dvh flex-col bg-bg-page pb-6">
  <header className="safe-x mx-auto flex w-full max-w-3xl items-center justify-between gap-3 py-4 text-text-on-dark"><div><p className="text-xs text-accent-500">Vamo · tu viaje</p><h1 className="text-lg font-extrabold">{data.is_driver?'Tu ruta compartida':`Vamos con ${data.driver_name}`}</h1><p className="text-xs">{data.avenida}</p></div><Link to="/" className="text-sm">Inicio</Link></header>
+ {!data.is_driver&&own?.status==='accepted'&&!isFinished&&<div className="safe-x mx-auto w-full max-w-3xl pb-3">
+ <Card role="region" aria-label="Vehículo de tu viaje" className="flex items-center gap-3">
+ <Car className="shrink-0 text-navy-900" size={28} aria-hidden="true"/>
+ <div><p className="text-xs font-bold text-text-secondary">Tu vehículo</p>
+ {data.vehicle?<><p className="text-sm">Modelo: <strong>{data.vehicle.modelo}</strong>{data.vehicle.color&&` · ${data.vehicle.color}`}</p><p className="text-lg font-extrabold text-navy-900">Placa: {data.vehicle.placa}</p></>:<p className="text-sm">No pudimos cargar la placa y el modelo. Reintentando…</p>}
+ </div></Card></div>}
  {!isFinished&&<div className={driving?"relative h-[76dvh] min-h-[32rem]":"relative h-[43dvh] min-h-64"}><Map className="h-full w-full" defaultCenter={data.route[0]??{lat:-12.09,lng:-77.02}} defaultZoom={13} mapId={import.meta.env.VITE_GOOGLE_MAPS_MAP_ID||'DEMO_MAP_ID'} disableDefaultUI renderingType={driving?"VECTOR":undefined}>
  {(!driving||driverOverview)&&<FitJourney origin={data.route[0]??null} destination={data.route[data.route.length-1]??null} route={data.route} overlay={false}/>}
  <Polyline path={data.route} strokeColor="#0B2345" strokeWeight={5}/>

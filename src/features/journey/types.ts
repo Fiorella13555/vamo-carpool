@@ -17,7 +17,9 @@ export interface JourneyRequest {
  pickup_stop_seconds:number; dropoff_stop_seconds:number;
  gps_ready:boolean|null; location:Position|null;
 }
+export interface JourneyVehicle {placa:string;modelo:string;color:string}
 export interface JourneyRoom {
+ vehicle?:JourneyVehicle|null;
  trip_id:string; driver_id:string; driver_name:string; is_driver:boolean;
  status:JourneyOption['status']; avenida:string; departure_time:string; route_duration_seconds:number|null;
  seats_available?:number; seat_price:number|null; route:LatLng[]; driver_location:Position|null; requests:JourneyRequest[];

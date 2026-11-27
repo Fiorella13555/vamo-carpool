@@ -23,11 +23,11 @@ beforeEach(()=>{vi.useFakeTimers();mocks.ready=true;mocks.respond.mockReset();mo
 afterEach(()=>{cleanup();vi.restoreAllMocks();vi.useRealTimers();});
 describe('un único flujo de viaje',()=>{
  it('pasa de espera a confirmado y en curso sin cambiar de pantalla',async()=>{
-  show();await settle();expect(screen.getByText('Tu solicitud está esperando al conductor')).toBeTruthy();
-  const accepted=structuredClone(snapshot);accepted.requests[0].status='accepted';mocks.room.mockResolvedValue(accepted);
-  await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(screen.getByText('Confirmado · esperando que el conductor inicie')).toBeTruthy();
-  accepted.status='ongoing';mocks.room.mockResolvedValue({...accepted});
-  await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(screen.getByText('Viaje en curso')).toBeTruthy();
+  show();await settle();expect(screen.getByText('Tu solicitud está esperando al conductor')).toBeTruthy();expect(screen.queryByRole('region',{name:'Vehículo de tu viaje'})).toBeNull();
+  const accepted=structuredClone(snapshot);accepted.vehicle={placa:'ABC-123',modelo:'Toyota Yaris',color:'Azul'};accepted.requests[0].status='accepted';mocks.room.mockResolvedValue(accepted);
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(screen.getByText('Confirmado · esperando que el conductor inicie')).toBeTruthy();expect(screen.getByText('Placa: ABC-123')).toBeTruthy();expect(screen.getByText('Toyota Yaris')).toBeTruthy();
+  accepted.status='ongoing';accepted.requests[0].stage='onboard';accepted.driver_location={lat:-12.09,lng:-77.02,recorded_at:new Date().toISOString()};mocks.room.mockResolvedValue({...accepted});
+  await act(async()=>{await vi.advanceTimersByTimeAsync(3000);});expect(screen.getByText('Viaje en curso')).toBeTruthy();expect(screen.getByText('Placa: ABC-123')).toBeTruthy();expect(screen.getByTitle('Conductor en tiempo real')).toBeTruthy();
  });
  it('muestra el rechazo y permite buscar otro viaje dentro del mismo flujo',async()=>{
   const rejected=structuredClone(snapshot);rejected.requests[0].status='rejected';mocks.room.mockResolvedValue(rejected);

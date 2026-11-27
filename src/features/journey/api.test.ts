@@ -1,7 +1,7 @@
 import {afterEach,describe,expect,it,vi} from 'vitest';
-const mocks=vi.hoisted(()=>({rpc:vi.fn()}));
-vi.mock('../../lib/supabase',()=>({supabase:{rpc:mocks.rpc}}));
-import {request,options} from './api';
+const mocks=vi.hoisted(()=>({rpc:vi.fn(),from:vi.fn()}));
+vi.mock('../../lib/supabase',()=>({supabase:{rpc:mocks.rpc,from:mocks.from}}));
+import {request,options,room} from './api';
 import type {JourneyOption} from './types';
 const option={trip_id:'trip',price:4.25} as JourneyOption;
 const origin={lat:-12.1,lng:-77.03},destination={lat:-12.08,lng:-77.02};
@@ -39,3 +39,18 @@ it('explica el error si falta la migración de metros',async()=>{
  mocks.rpc.mockResolvedValue({data:null,error:{code:'PGRST202',message:'function not found'}});
  await expect(options(origin,destination,500)).rejects.toThrow('migración del selector de metros');
 });
+
+ it('carga el vehículo asociado al viaje después de la aceptación',async()=>{
+  const vehicle={placa:'ABC-123',modelo:'Yaris',color:'Azul'};
+  mocks.rpc.mockResolvedValue({data:{is_driver:false,requests:[{status:'accepted'}]},error:null});
+  const single=vi.fn().mockResolvedValue({data:{vehicle},error:null});
+  const eq=vi.fn().mockReturnValue({maybeSingle:single});
+  mocks.from.mockReturnValue({select:vi.fn().mockReturnValue({eq})});
+  expect((await room('trip')).vehicle).toEqual(vehicle);
+  expect(mocks.from).toHaveBeenCalledWith('trips');expect(eq).toHaveBeenCalledWith('id','trip');
+ });
+ it('conserva el viaje si falla la consulta del vehículo',async()=>{
+  mocks.rpc.mockResolvedValue({data:{trip_id:'trip',is_driver:false,requests:[{status:'accepted'}]},error:null});
+  mocks.from.mockImplementation(()=>{throw new Error('offline');});
+  expect(await room('trip')).toMatchObject({trip_id:'trip',vehicle:null});
+ });
