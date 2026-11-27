@@ -21,7 +21,7 @@ export function rankPassengerOptions(options:PassengerMetrics[],matrix:Matrix,pr
  const valid=options.filter(o=>[o.walkingSeconds,o.arrivalSeconds,o.price].every(v=>Number.isFinite(v)&&v>=0));
  const rows=valid.map(o=>({option:o,raw:[o.walkingSeconds,o.arrivalSeconds,o.price,fuzzySafety({rating:o.rating,ratedTrips:o.ratedTrips??null,waitSeconds:o.waitSeconds??null,menCount:o.menCount??null,womenCount:o.womenCount??null,preference})]}));
  const ranking=rows.map(row=>{
-  const normalized=row.raw.map((v,i)=>{const values=rows.map(r=>r.raw[i]),lo=Math.min(...values),hi=Math.max(...values);if(hi===lo)return 1;return i===3?(v-lo)/(hi-lo):1-(v-lo)/(hi-lo);});
+  const normalized=row.raw.map((v,i)=>{if(i===3)return v/100;const values=rows.map(r=>r.raw[i]),lo=Math.min(...values),hi=Math.max(...values);if(hi===lo)return 1;return i===3?(v-lo)/(hi-lo):1-(v-lo)/(hi-lo);});
   const contributions=normalized.map((v,i)=>v*ahp.weights[i]);
   const top=contributions.indexOf(Math.max(...contributions));
   return {id:row.option.id,score:contributions.reduce((a,b)=>a+b,0),fuzzy:row.raw[3],explanation:`Mayor aporte al puntaje: ${CRITERIA[top].toLowerCase()} (${Math.round(ahp.weights[top]*100)}% de peso).`,contributions};
