@@ -90,13 +90,17 @@ it('pide prioridades antes de consultar y permite cancelar sin buscar',async()=>
  fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
  expect(screen.getByRole('dialog',{name:'¿Qué es lo más importante para ti?'})).toBeTruthy();
  expect(mock.options).not.toHaveBeenCalled();
- fireEvent.change(screen.getByRole('combobox',{name:'Mayor prioridad'}),{target:{value:'3'}});
- expect((screen.getByRole('combobox',{name:'Menor prioridad'}) as HTMLSelectElement).value).toBe('0');
- fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
+ fireEvent.change(screen.getByRole('combobox',{name:'Caminata frente a Llegada final'}),{target:{value:'9'}});
+ fireEvent.change(screen.getByRole('combobox',{name:'Llegada final frente a Aporte'}),{target:{value:'9'}});
+ expect(screen.getByRole('button',{name:'Buscar con mis prioridades'}).hasAttribute('disabled')).toBe(true);
+ fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));
  expect(mock.options).not.toHaveBeenCalled();
+ fireEvent.click(screen.getByRole('button',{name:'Cancelar'}));
  fireEvent.click(screen.getByRole('button',{name:'Comparar viajes'}));
- expect((screen.getByRole('combobox',{name:'Mayor prioridad'}) as HTMLSelectElement).value).toBe('0');
- fireEvent.change(screen.getByRole('combobox',{name:'Mayor prioridad'}),{target:{value:'3'}});
+ expect((screen.getByRole('combobox',{name:'Caminata frente a Llegada final'}) as HTMLSelectElement).value).toBe('1');
+ for(const name of ['Caminata frente a Seguridad percibida','Llegada final frente a Seguridad percibida','Aporte frente a Seguridad percibida']){
+  fireEvent.change(screen.getByRole('combobox',{name}),{target:{value:String(1/3)}});
+ }
  await act(async()=>{fireEvent.click(screen.getByRole('button',{name:'Buscar con mis prioridades'}));});
  expect(mock.options).toHaveBeenCalledOnce();
  expect(screen.getByText(/De mayor a menor: Seguridad percibida/)).toBeTruthy();
