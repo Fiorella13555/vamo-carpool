@@ -13,11 +13,13 @@ begin
  route := st_makeline(origin::geometry,st_project(origin,10000,radians(90))::geometry)::geography;
  got := public.journey_contribution(route,0,1);
  if got <> 12.00 then raise exception '10 km: esperado 12.00, recibido %',got; end if;
+ route := st_makeline(origin::geometry,st_project(origin,3540,radians(90))::geometry)::geography;
+ if public.journey_contribution(route,0,1) <> 4.2 then raise exception '3.54 km debe redondearse a 4.2'; end if;
  -- La cotización usa solo el tramo compartido, sin redondear antes del final.
  route := st_makeline(origin::geometry,st_project(origin,3500,radians(90))::geometry)::geography;
  if public.journey_contribution(route,0,1) <> 4.20 then raise exception '3.5 km debe costar 4.20'; end if;
  longer_route := st_geomfromtext('LINESTRING(-77.15 -12.3,-77.15 -11.75,-76.8 -11.75)',4326)::geography;
- expected := round((st_length(st_linesubstring(longer_route::geometry,0.2,0.65)::geography)/1000)::numeric * 1.00 * 1.20,2);
+ expected := round((st_length(st_linesubstring(longer_route::geometry,0.2,0.65)::geography)/1000)::numeric * 1.00 * 1.20,1);
  if public.journey_contribution(longer_route,0.2,0.65) <> expected then raise exception 'Se cotizó otro tramo'; end if;
  if public.journey_contribution(longer_route,0.2,0.65) >= public.journey_contribution(longer_route,0,1) then raise exception 'Se cobró la ruta completa'; end if;
  -- Contrato: rechazar tramos invertidos, fuera de ruta y NaN.
