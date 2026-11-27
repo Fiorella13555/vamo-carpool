@@ -25,5 +25,5 @@ export function estimateArrival(input:{durationSeconds:number|null;departureTime
  return {pickupSeconds,dropoffSeconds,finalSeconds:walkFromDropoff===null?null:dropoffSeconds+walkFromDropoff,
   canReachPickup:input.onboard||walkToPickup===null?null:walkToPickup<=pickupSeconds+60};
 }
-export const soles=(value:number|null)=>value===null?'Aporte no configurado':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN'}).format(value);
+export const soles=(value:number|null)=>value===null?'Aporte no configurado':new Intl.NumberFormat('es-PE',{style:'currency',currency:'PEN',minimumFractionDigits:1,maximumFractionDigits:1}).format(value);
 export const minutes=(seconds:number|null|undefined)=>seconds===null||seconds===undefined?'Por confirmar':`${Math.max(0,Math.ceil(seconds/60))} min`;
