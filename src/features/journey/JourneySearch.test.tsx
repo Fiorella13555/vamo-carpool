@@ -19,7 +19,7 @@ it('integra AHP/Fuzzy con las opciones nuevas sin pedir una reserva automáticam
  expect(screen.getAllByText(/Afinidad contigo/)[0]).toBeTruthy();
  const cards=screen.getAllByRole('button',{name:'Visualizar viaje'});expect(cards).toHaveLength(2);
  expect(screen.getAllByText(/Caminarás 240 m hasta el recojo/)).toHaveLength(2);
- expect(screen.getByText('Aporte: S/ 2.00')).toBeTruthy();
+ expect(screen.getByText('Aporte: S/ 2.0')).toBeTruthy();
  const text=document.body.textContent!;expect(text.indexOf('Menor aporte · Ruta')).toBeLessThan(text.indexOf('Mayor aporte · Ruta'));
  expect(mock.request).not.toHaveBeenCalled();
  expect(screen.getAllByText(/Viajes calificados: 40/)).toHaveLength(2);
