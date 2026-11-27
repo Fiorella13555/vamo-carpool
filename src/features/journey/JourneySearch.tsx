@@ -13,7 +13,7 @@ import {useWalkingRoute} from './useWalking';
 import {estimateArrival,minutes,soles} from './estimate';
 import {fuzzySafety,type CompositionPreference} from '../passenger/fuzzy';
 import {PassengerPreferences} from '../passenger/PassengerPreferences';
-import {CRITERIA,PROFILES,ratioMatrix,analyze,rankPassengerOptions,type PassengerMetrics,type Matrix} from '../passenger/decision';
+import {CRITERIA,ratioMatrix,analyze,rankPassengerOptions,type PassengerMetrics,type Matrix} from '../passenger/decision';
 function Option({option,origin,destination,onSelect,busy,onMetrics,error,compositionPreference}:{compositionPreference:CompositionPreference;option:JourneyOption;origin:LatLng;destination:LatLng;onSelect:()=>void;busy:boolean;error:string|null;onMetrics:(id:string,metrics:PassengerMetrics|null)=>void}){
  const [preview,setPreview]=useState(false);
  const [now,setNow]=useState(()=>Date.now());
@@ -53,7 +53,7 @@ function Search(){
  const feedback=useRef<HTMLDivElement>(null);
  useEffect(()=>{if(completedSearch){feedback.current?.focus({preventScroll:true});feedback.current?.scrollIntoView?.({block:'nearest',behavior:'smooth'});}},[completedSearch]);
  const [compositionPreference,setCompositionPreference]=useState<CompositionPreference>('none');
- const [matrix,setMatrix]=useState<Matrix>(()=>ratioMatrix(PROFILES.balanced));
+ const [matrix,setMatrix]=useState<Matrix>(()=>ratioMatrix([1,1,1,1]));
  const [preferencesOpen,setPreferencesOpen]=useState(false);
  const [draftMatrix,setDraftMatrix]=useState<Matrix>(matrix);
  const [draftComposition,setDraftComposition]=useState<CompositionPreference>(compositionPreference);
@@ -62,6 +62,7 @@ function Search(){
   if(!Number.isFinite(new Date(desiredTime).getTime())||new Date(desiredTime).getTime()<Date.now()){setError('Elige una fecha y hora futura para el recojo.');return;}
   setDraftMatrix(matrix);setDraftComposition(compositionPreference);setPreferencesOpen(true);
  }
+ const draftAnalysis=analyze(draftMatrix);
  const priorityWeights=analyze(matrix).weights;
  const prioritySummary=CRITERIA.map((label,index)=>({label,weight:priorityWeights[index]})).sort((a,b)=>b.weight-a.weight).map(item=>item.label).join(' · ');
  const [metrics,setMetrics]=useState<Record<string,PassengerMetrics>>({});
@@ -101,7 +102,7 @@ function Search(){
  <label className="text-sm font-bold">¿Cuándo quieres que te recojan?
  <input aria-label="Fecha y hora de recojo" type="datetime-local" required min={localDateTime(new Date(clock))} value={desiredTime} onChange={e=>setDesiredTime(e.target.value)} className="mt-1 min-h-11 w-full rounded-lg border border-border-default bg-bg-surface p-3"/>
  </label>
- <p className="text-xs text-text-secondary">Mostramos todos los horarios disponibles, primero el recojo más cercano a la hora que elegiste.</p>
+ <p className="text-xs text-text-secondary">Ordenamos las opciones evaluadas por afinidad con tus prioridades. Las opciones con datos pendientes aparecen después, por cercanía al horario elegido.</p>
  <label className="text-sm font-bold">Distancia máxima a la ruta
  <select aria-label="Distancia máxima a la ruta" className="mt-1 min-h-11 w-full rounded-lg border border-border-default bg-bg-surface p-3" value={maxDistance} onChange={e=>{reset();setMaxDistance(Number(e.target.value));}}>
  {[100,150,250,500,750,1000,1500,2000].map(m=><option key={m} value={m}>{m} metros</option>)}
@@ -116,7 +117,7 @@ function Search(){
  {!searching&&!error&&!!ordered?.length&&<p role="status" className="rounded-lg bg-bg-sunken p-4 text-sm font-bold">{ordered!.length===1?'Encontramos 1 viaje para ti':`Encontramos ${ordered!.length} viajes para ti`}</p>}
  </div>
  {hasResults&&<div className="rounded-lg bg-bg-sunken p-3"><h2 className="font-bold">Tus prioridades</h2><p className="mt-1 text-sm">De mayor a menor: {prioritySummary}.</p></div>}
- {origin&&destination&&ordered?.map(option=><section key={option.trip_id}>{positions.has(option.trip_id)&&<p className="rounded-lg bg-bg-sunken p-3 text-sm text-navy-900"><strong>Afinidad contigo · compatibilidad {(positions.get(option.trip_id)!.score*100).toFixed(0)}/100</strong><br/>{positions.get(option.trip_id)!.explanation}</p>}<Option compositionPreference={compositionPreference} error={error} onMetrics={onMetrics} option={option} origin={origin} destination={destination} busy={busy} onSelect={()=>select(option)}/></section>)}
+ {origin&&destination&&ordered?.map(option=><section key={option.trip_id}>{!positions.has(option.trip_id)&&<p className="text-sm text-text-secondary">Afinidad pendiente · esperando datos de caminata y tiempos.</p>}{positions.has(option.trip_id)&&<p className="rounded-lg bg-bg-sunken p-3 text-sm text-navy-900"><strong>Afinidad contigo · compatibilidad {(positions.get(option.trip_id)!.score*100).toFixed(0)}/100</strong><br/>{positions.get(option.trip_id)!.explanation}</p>}<Option compositionPreference={compositionPreference} error={error} onMetrics={onMetrics} option={option} origin={origin} destination={destination} busy={busy} onSelect={()=>select(option)}/></section>)}
  <p className="text-xs text-text-secondary">Tiempos aproximados: duración publicada distribuida sobre la ruta original y caminatas consultadas en Maps. No incluyen tráfico actualizado ni detenciones imprevistas. El inicio nunca se retrasa automáticamente para esperarte.</p>
  </BottomSheet>
  <Modal open={preferencesOpen} onClose={()=>setPreferencesOpen(false)} title="¿Qué es lo más importante para ti?">
@@ -124,7 +125,7 @@ function Search(){
    <PassengerPreferences matrix={draftMatrix} onChange={setDraftMatrix} compositionPreference={draftComposition} onCompositionChange={setDraftComposition}/>
   </div>
   <div className="mt-4 flex flex-wrap gap-2">
-   <Button className="flex-1" onClick={()=>{setMatrix(draftMatrix);setCompositionPreference(draftComposition);setPreferencesOpen(false);void search();}}>Buscar con mis prioridades</Button>
+   <Button className="flex-1" disabled={!draftAnalysis.consistent} onClick={()=>{if(!draftAnalysis.consistent)return;setMatrix(draftMatrix);setCompositionPreference(draftComposition);setPreferencesOpen(false);void search();}}>Buscar con mis prioridades</Button>
    <Button variant="secondary" onClick={()=>setPreferencesOpen(false)}>Cancelar</Button>
   </div>
  </Modal></main>;
