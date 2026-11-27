@@ -24,7 +24,12 @@ it('mantiene visibles viajes sin GPS, sin inventar horario, y excluye recojos su
  expect(pickupTime(stale,now)).toBeNull();expect(pickupLabel(stale)).toContain('Por confirmar');
  expect(pickupTime(waiting,now)).toBeCloseTo(now+18*60000);
 });
-it('la afinidad no adelanta una opción más alejada del horario',()=>{
+it('ordena por afinidad cuando existen puntajes personalizados',()=>{
  const positions=new Map([['far',{position:1}],['near',{position:2}]]);
- expect(scheduledOptions([trip('far',60),trip('near',15)],now+15*60000,now,positions)[0].trip_id).toBe('near');
+ expect(scheduledOptions([trip('far',60),trip('near',15)],now+15*60000,now,positions)[0].trip_id).toBe('far');
+});
+
+it('deja las opciones sin evaluar después de las recomendaciones',()=>{
+ const positions=new Map([['far',{position:1}]]);
+ expect(scheduledOptions([trip('near',15),trip('far',60)],now+15*60000,now,positions).map(t=>t.trip_id)).toEqual(['far','near']);
 });
