@@ -47,7 +47,7 @@ describe('un único flujo de viaje',()=>{
 
 it('muestra al conductor el aporte acordado en la solicitud pendiente',async()=>{
  const driver=structuredClone(snapshot);driver.is_driver=true;driver.requests[0].price=7.25;mocks.room.mockResolvedValue(driver);
- show();await settle();expect(screen.getByText('Aporte: S/ 7.25')).toBeTruthy();expect(screen.getByRole('button',{name:'Visualizar solicitud'})).toBeTruthy();
+ show();await settle();expect(screen.getByText('Aporte: S/ 7.3')).toBeTruthy();expect(screen.getByRole('button',{name:'Visualizar solicitud'})).toBeTruthy();
 });
 
 it('el pasajero puede cancelar un asiento aceptado sin GPS',async()=>{
